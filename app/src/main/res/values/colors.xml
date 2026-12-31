@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="procam_bg">#F8FAFC</color>
+    <color name="procam_primary">#2563EB</color>
+    <color name="procam_accent">#06B6D4</color>
+</resources>

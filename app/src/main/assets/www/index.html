@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#F8FAFC" />
+<title>Pro Cam — GeoTag Camera</title>
+<style>
+  :root {
+    --bg: #F8FAFC;
+    --card: #FFFFFF;
+    --surface: #F1F5F9;
+    --border: #E2E8F0;
+    --text: #0F172A;
+    --muted: #64748B;
+    --primary: #2563EB;
+    --cyan: #06B6D4;
+    --whatsapp: #16A34A;
+    --danger: #DC2626;
+    --warn-bg: #FEF3C7;
+    --warn-text: #92400E;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text);
+    overflow: hidden;
+  }
+  .app {
+    display: flex; flex-direction: column;
+    height: 100vh; height: 100dvh;
+    max-width: 560px; margin: 0 auto;
+    background: var(--bg);
+  }
+
+  /* Top Header */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 14px; background: var(--card); border-bottom: 1px solid var(--border);
+    z-index: 20; flex-shrink: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 9px; }
+  .brand-name { font-weight: 800; font-size: 18px; letter-spacing: -0.3px; color: var(--text); line-height: 1.1; }
+  .brand-sub { font-size: 10px; font-weight: 600; color: var(--muted); letter-spacing: 0.3px; }
+  .top-actions { display: flex; align-items: center; gap: 6px; }
+  .pill-btn {
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    border-radius: 999px; padding: 6px 10px; font-size: 12px; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+  }
+  .gps-dot { width: 8px; height: 8px; border-radius: 50%; background: #F59E0B; display: inline-block; }
+  .gps-dot.ok { background: #16A34A; box-shadow: 0 0 0 3px rgba(22,163,74,0.2); }
+  .gps-dot.err { background: #DC2626; }
+
+  /* Optional GPS Alert Strip */
+  .gps-banner {
+    display: none; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 7px 12px; background: var(--warn-bg); color: var(--warn-text);
+    font-size: 11px; font-weight: 700; border-bottom: 1px solid #FDE68A;
+  }
+  .gps-banner.show { display: flex; }
+  .gps-banner button {
+    border: none; background: #B45309; color: #fff; border-radius: 8px;
+    padding: 4px 9px; font-size: 11px; font-weight: 700; cursor: pointer; flex-shrink: 0;
+  }
+
+  /* Area Photo Quick Bar */
+  .area-bar {
+    background: var(--card); padding: 8px 12px; border-bottom: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 6px; flex-shrink: 0;
+  }
+  .area-inputs { display: flex; gap: 6px; }
+  .area-inputs input {
+    border: 1px solid var(--border); background: var(--bg); color: var(--text);
+    border-radius: 10px; padding: 7px 10px; font-size: 13px; font-weight: 600; outline: none; min-width: 0;
+  }
+  .area-inputs input:focus { border-color: var(--primary); background: #fff; }
+  #areaTextInput { flex: 1.25; }
+  #areaNoteInput { flex: 1; font-weight: 500; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    flex: 0 0 auto; font-size: 11px; font-weight: 600; padding: 4px 10px;
+    border-radius: 999px; border: 1px solid var(--border); background: var(--surface);
+    color: var(--muted); cursor: pointer;
+  }
+  .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  /* Viewfinder */
+  .stage {
+    position: relative; flex: 1; background: #0F172A; overflow: hidden;
+    display: flex; align-items: center; justify-content: center; min-height: 0;
+  }
+  video#cameraVideo { width: 100%; height: 100%; object-fit: cover; }
+  .cam-fallback {
+    position: absolute; inset: 0; display: none; flex-direction: column;
+    align-items: center; justify-content: center; gap: 12px; padding: 24px;
+    text-align: center; background: #F1F5F9; color: var(--text); z-index: 5;
+  }
+  .cam-fallback.show { display: flex; }
+
+  /* Live Stamp Overlay inside Viewfinder */
+  .live-overlay {
+    position: absolute; left: 10px; right: 10px; bottom: 10px;
+    display: flex; align-items: flex-end; gap: 8px; pointer-events: none; z-index: 4;
+  }
+  .live-overlay.map-right { flex-direction: row-reverse; }
+  .live-map-box {
+    width: 106px; height: 106px; border-radius: 12px; overflow: hidden;
+    border: 1.5px solid rgba(255,255,255,0.7); flex-shrink: 0;
+    background: rgba(15,23,42,0.35); position: relative;
+  }
+  #liveMapCanvas { width: 100%; height: 100%; display: block; }
+  .live-meta {
+    flex: 1; min-width: 0; background: rgba(15, 23, 42, 0.58);
+    color: #fff; border-radius: 12px; padding: 8px 10px; font-size: 11px; line-height: 1.38;
+    border: 1px solid rgba(255,255,255,0.22);
+  }
+  .meta-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 3px; }
+  .meta-tag {
+    display: inline-block; background: rgba(37,99,235,0.92); color: #fff;
+    font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 6px;
+    max-width: 68%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .meta-brand { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-size: 10px; opacity: 0.95; flex-shrink: 0; }
+  .meta-addr { font-weight: 600; font-size: 11px; margin-bottom: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .meta-coords { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; opacity: 0.94; }
+  .meta-time { font-size: 10px; opacity: 0.9; margin-top: 2px; }
+
+  /* Controls Footer */
+  .controls {
+    background: var(--card); border-top: 1px solid var(--border);
+    padding: 12px 16px 14px;
+    display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+  }
+  .thumb-btn {
+    width: 48px; height: 48px; border-radius: 12px; border: 2px solid var(--border);
+    background: var(--surface); overflow: hidden; cursor: pointer; position: relative;
+    display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: var(--muted);
+  }
+  .thumb-btn img { width: 100%; height: 100%; object-fit: cover; }
+  .thumb-count {
+    position: absolute; bottom: 2px; right: 2px; background: var(--primary); color: #fff;
+    font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 999px;
+  }
+  .shutter-wrap { display: flex; align-items: center; gap: 16px; }
+  .icon-btn {
+    width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text); font-size: 14px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .shutter {
+    width: 68px; height: 68px; border-radius: 50%; border: 4px solid var(--primary);
+    background: #fff; padding: 4px; cursor: pointer;
+    box-shadow: 0 6px 18px rgba(37, 99, 235, 0.25);
+  }
+  .shutter-inner {
+    width: 100%; height: 100%; border-radius: 50%;
+    background: linear-gradient(135deg, #2563EB, #06B6D4);
+    transition: transform 0.1s;
+  }
+  .shutter:active .shutter-inner { transform: scale(0.9); }
+
+  /* Modals */
+  .modal {
+    position: fixed; inset: 0; background: rgba(15,23,42,0.55); z-index: 50;
+    display: none; align-items: flex-end; justify-content: center;
+  }
+  .modal.open { display: flex; }
+  .sheet {
+    width: 100%; max-width: 560px; max-height: 92vh; max-height: 92dvh; background: var(--card);
+    border-radius: 22px 22px 0 0; display: flex; flex-direction: column; overflow: hidden;
+  }
+  .sheet-head {
+    padding: 14px 16px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .sheet-title { font-weight: 800; font-size: 16px; }
+  .sheet-body { padding: 14px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+  .btn {
+    border: none; border-radius: 12px; padding: 11px 12px; font-weight: 700; font-size: 13px;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-wa { background: var(--whatsapp); color: #fff; }
+  .btn-wa-doc { background: #047857; color: #fff; }
+  .btn-light { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+  .btn-danger { background: #FEF2F2; color: var(--danger); border: 1px solid #FECACA; }
+  .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  .preview-img { width: 100%; border-radius: 14px; border: 1px solid var(--border); background: #0F172A; max-height: 44vh; object-fit: contain; }
+  .exif-box {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px;
+    font-size: 12px; line-height: 1.5;
+  }
+  .exif-grid { display: grid; grid-template-columns: 112px 1fr; gap: 4px 8px; margin-top: 6px; font-family: ui-monospace, monospace; font-size: 11px; word-break: break-word; }
+  .exif-k { color: var(--muted); font-weight: 600; }
+
+  .setting-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 0; border-bottom: 1px solid var(--surface); font-size: 13px; font-weight: 600;
+  }
+  .setting-col { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--surface); font-size: 13px; font-weight: 600; }
+  input[type="range"] { width: 100%; accent-color: var(--primary); }
+
+  /* Gallery Grid */
+  .gallery-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .gal-card {
+    border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+    background: var(--surface); cursor: pointer; position: relative; aspect-ratio: 3/4;
+  }
+  .gal-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .gal-badge {
+    position: absolute; left: 4px; right: 4px; bottom: 4px;
+    background: rgba(15,23,42,0.75); color: #fff; font-size: 9px; font-weight: 700;
+    padding: 3px 5px; border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .toast {
+    position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+    background: #0F172A; color: #fff; padding: 8px 14px; border-radius: 999px;
+    font-size: 12px; font-weight: 600; z-index: 90; opacity: 0; pointer-events: none;
+    transition: opacity 0.2s; max-width: 90%; text-align: center;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Top Header with Transparent-BG Infinity Logo -->
+  <header class="topbar">
+    <div class="brand">
+      <svg width="34" height="22" viewBox="0 0 64 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Pro Cam Infinity Logo">
+        <defs>
+          <linearGradient id="infGrad" x1="4" y1="6" x2="60" y2="30" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#2563EB"/>
+            <stop offset="50%" stop-color="#06B6D4"/>
+            <stop offset="100%" stop-color="#4F46E5"/>
+          </linearGradient>
+        </defs>
+        <path d="M16.5 18C16.5 11.8 22.8 8.2 28.2 12.2L35.8 23.8C41.2 27.8 47.5 24.2 47.5 18C47.5 11.8 41.2 8.2 35.8 12.2L28.2 23.8C22.8 27.8 16.5 24.2 16.5 18Z"
+              stroke="url(#infGrad)" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      </svg>
+      <div>
+        <div class="brand-name">Pro Cam</div>
+        <div class="brand-sub" id="envBadge">High-Accuracy GPS · EXIF</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="pill-btn" id="gpsRefreshBtn" title="Refresh GPS">
+        <span class="gps-dot" id="gpsDot"></span>
+        <span id="gpsStatusText">GPS…</span>
+      </button>
+      <button class="pill-btn" id="settingsBtn">⚙ Stamp</button>
+    </div>
+  </header>
+
+  <!-- Precise Location Warning Banner (only shown if GPS OFF or Approximate Only) -->
+  <div class="gps-banner" id="gpsBanner">
+    <span id="gpsBannerText">Enable Precise Location for exact GPS coordinates.</span>
+    <button id="gpsBannerBtn">Fix Now</button>
+  </div>
+
+  <!-- Area Photo Quick Bar -->
+  <section class="area-bar">
+    <div class="area-inputs">
+      <input id="areaTextInput" type="text" value="Area Photo" placeholder="Label (e.g. Area Photo)" />
+      <input id="areaNoteInput" type="text" value="" placeholder="+ Optional site / note" />
+    </div>
+    <div class="chips" id="presetChips">
+      <button class="chip active" data-val="Area Photo">Area Photo</button>
+      <button class="chip" data-val="Site Progress">Site Progress</button>
+      <button class="chip" data-val="Inspection">Inspection</button>
+      <button class="chip" data-val="Boundary">Boundary</button>
+      <button class="chip" data-val="Before / After">Before / After</button>
+    </div>
+  </section>
+
+  <!-- Camera Viewfinder -->
+  <main class="stage">
+    <video id="cameraVideo" autoplay playsinline muted></video>
+
+    <div class="cam-fallback" id="camFallback">
+      <div style="font-size:38px;">📷</div>
+      <div style="font-weight:800;font-size:16px;">Camera Access Needed</div>
+      <div style="font-size:13px;color:var(--muted);max-width:290px;" id="camErrText">
+        Allow Camera &amp; Precise Location permissions to click live geotagged photos, or import a photo below.
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+        <button class="btn btn-primary" id="retryCamBtn">Enable Camera</button>
+        <button class="btn btn-light" id="fallbackUploadBtn">Import Photo</button>
+      </div>
+    </div>
+
+    <!-- Live Overlay Preview -->
+    <div class="live-overlay" id="liveOverlay">
+      <div class="live-map-box" id="liveMapBox">
+        <canvas id="liveMapCanvas" width="240" height="240"></canvas>
+      </div>
+      <div class="live-meta">
+        <div class="meta-head">
+          <span class="meta-tag" id="ovAreaTag">Area Photo</span>
+          <span class="meta-brand" id="ovBrand">∞ Pro Cam</span>
+        </div>
+        <div class="meta-addr" id="ovAddress">Locking precise GPS…</div>
+        <div class="meta-coords" id="ovCoords">Lat -- · Lon --</div>
+        <div class="meta-time" id="ovTime">--</div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Bottom Camera Bar -->
+  <footer class="controls">
+    <button class="thumb-btn" id="galleryBtn" title="Past Photos">
+      <span id="thumbPlaceholder">Past</span>
+      <img id="thumbImg" style="display:none;" alt="Last photo" />
+      <span class="thumb-count" id="thumbCount">0</span>
+    </button>
+
+    <div class="shutter-wrap">
+      <button class="icon-btn" id="uploadBtn" title="Import Photo">🖼</button>
+      <button class="shutter" id="shutterBtn" aria-label="Capture Photo"><div class="shutter-inner"></div></button>
+      <button class="icon-btn" id="flipBtn" title="Switch Camera">🔄</button>
+    </div>
+
+    <button class="icon-btn" id="quickMapOpacityBtn" title="Map Opacity">50%</button>
+  </footer>
+</div>
+
+<input type="file" id="fileInput" accept="image/*" style="display:none;" />
+<canvas id="captureCanvas" style="display:none;"></canvas>
+<div class="toast" id="toast"></div>
+
+<!-- Capture Preview & WhatsApp Share Modal -->
+<div class="modal" id="previewModal">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div class="sheet-title">Captured Photo</div>
+      <button class="pill-btn" id="closePreviewBtn">✕ Close</button>
+    </div>
+    <div class="sheet-body">
+      <img id="previewImg" class="preview-img" alt="Captured preview" />
+
+      <div class="btn-row">
+        <button class="btn btn-wa-doc" id="shareWaDocBtn">📄 WhatsApp File (EXIF)</button>
+        <button class="btn btn-wa" id="shareWaImgBtn">💬 WhatsApp Photo</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="saveGalleryBtn">💾 Save to Gallery</button>
+        <button class="btn btn-light" id="toggleExifBtn">🛰 EXIF Geo-Data</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-light" id="verifyMapBtn">🗺 Open in Maps</button>
+        <button class="btn btn-danger" id="deletePhotoBtn">🗑 Delete</button>
+      </div>
+
+      <div class="exif-box" id="exifPanel" style="display:none;">
+        <div style="font-weight:800;font-size:12px;">Embedded Binary EXIF Metadata (APP1)</div>
+        <div class="exif-grid" id="exifGrid"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Stamp Settings Modal -->
+<div class="modal" id="settingsModal">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div class="sheet-title">Stamp &amp; Map Settings</div>
+      <button class="pill-btn" id="closeSettingsBtn">Done</button>
+    </div>
+    <div class="sheet-body">
+      <div class="setting-col">
+        <div style="display:flex;justify-content:space-between;">
+          <span>Map Overlay Transparency (Opacity)</span>
+          <span id="opacityVal">50%</span>
+        </div>
+        <input type="range" id="opacityRange" min="0" max="100" value="50" />
+      </div>
+
+      <div class="setting-col">
+        <div style="display:flex;justify-content:space-between;">
+          <span>Map Zoom Level</span>
+          <span id="zoomVal">16</span>
+        </div>
+        <input type="range" id="zoomRange" min="12" max="18" value="16" />
+      </div>
+
+      <div class="setting-row">
+        <span>Map Corner Position</span>
+        <select id="mapCornerSelect" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border);font-weight:600;">
+          <option value="left">Bottom Left</option>
+          <option value="right">Bottom Right</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <span>Coordinate Format</span>
+        <select id="coordFmtSelect" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border);font-weight:600;">
+          <option value="dec">Decimal (23.0225, 72.5714)</option>
+          <option value="dms">DMS (23°01'21"N)</option>
+        </select>
+      </div>
+
+      <label class="setting-row"><span>Show Map Image Overlay</span><input type="checkbox" id="chkMap" checked /></label>
+      <label class="setting-row"><span>Show Area Photo Label &amp; Note</span><input type="checkbox" id="chkArea" checked /></label>
+      <label class="setting-row"><span>Show Pro Cam Infinity Watermark</span><input type="checkbox" id="chkLogo" checked /></label>
+      <label class="setting-row"><span>Show Address / Geo-Location</span><input type="checkbox" id="chkAddr" checked /></label>
+      <label class="setting-row"><span>Show Date &amp; Time Stamp</span><input type="checkbox" id="chkTime" checked /></label>
+      <label class="setting-row"><span>Auto-save to Phone Gallery (Android)</span><input type="checkbox" id="chkAutoSave" checked /></label>
+    </div>
+  </div>
+</div>
+
+<!-- Past Photos Gallery Modal -->
+<div class="modal" id="galleryModal">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div class="sheet-title">Past Photos (<span id="galCountTitle">0</span>)</div>
+      <button class="pill-btn" id="closeGalleryBtn">✕ Close</button>
+    </div>
+    <div class="sheet-body">
+      <input id="galSearchInput" type="text" placeholder="Search by Area Photo, note, or address…"
+             style="padding:9px 12px;border:1px solid var(--border);border-radius:10px;font-size:13px;" />
+      <div class="gallery-grid" id="galleryGrid"></div>
+      <div id="galEmpty" style="text-align:center;color:var(--muted);padding:26px 10px;font-size:13px;display:none;">
+        No photos clicked yet. Capture your first geotagged photo!
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const isNativeAndroid = () => !!(window.ProCamAndroid && window.ProCamAndroid.isAndroidApp && window.ProCamAndroid.isAndroidApp());
+
+  const state = {
+    facingMode: 'environment',
+    stream: null,
+    lat: null, lon: null, accuracy: null, altitude: null,
+    address: 'Locking precise GPS…',
+    hasNativeAddress: false,
+    lastNativeFixTime: 0,
+    lastGeocodeKey: '',
+    mapOpacity: 0.50,
+    mapZoom: 16,
+    mapCorner: 'left',
+    coordFmt: 'dec',
+    showMap: true, showArea: true, showLogo: true, showAddr: true, showTime: true, autoSave: true,
+    tileCache: {},
+    currentPhoto: null,
+    gallery: [],
+    bannerAction: null
+  };
+
+  const $ = id => document.getElementById(id);
+  const video = $('cameraVideo');
+  const liveMapCanvas = $('liveMapCanvas');
+  const liveMapCtx = liveMapCanvas.getContext('2d');
+
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._tm);
+    t._tm = setTimeout(() => t.classList.remove('show'), 2600);
+  }
+
+  window.onerror = function(msg) {
+    toast('Notice: ' + String(msg).slice(0, 80));
+    return false;
+  };
+
+  if (isNativeAndroid()) {
+    $('envBadge').textContent = 'Pro Cam v2 · Precise GPS';
+  }
+
+  /* ===================== CROSS-VERSION CANVAS ROUNDED RECT ===================== */
+  function pathRoundRect(ctx, x, y, w, h, r) {
+    const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.lineTo(x + w - radius, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+    ctx.lineTo(x + w, y + h - radius);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+    ctx.lineTo(x + radius, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+    ctx.lineTo(x, y + radius);
+    ctx.quadraticCurveTo(x, y, x + radius, y);
+    ctx.closePath();
+  }
+
+  /* ===================== PURE-JS BINARY EXIF JPEG ENCODER ===================== */
+  function toRational(val, denom = 10000) {
+    return [Math.round(Math.abs(val) * denom), denom];
+  }
+  function decToDmsRationals(dec) {
+    const abs = Math.abs(dec);
+    const d = Math.floor(abs);
+    const mFloat = (abs - d) * 60;
+    const m = Math.floor(mFloat);
+    const s = (mFloat - m) * 60;
+    return [[d, 1], [m, 1], [Math.round(s * 1000), 1000]];
+  }
+  function pad2(n) { return String(n).padStart(2, '0'); }
+  function formatExifDate(d) {
+    return `${d.getFullYear()}:${pad2(d.getMonth()+1)}:${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+  }
+
+  function buildExifSegment(meta) {
+    function encodeAscii(str) {
+      const arr = [];
+      for (let i = 0; i < str.length; i++) arr.push(str.charCodeAt(i) & 0x7F);
+      arr.push(0);
+      return new Uint8Array(arr);
+    }
+    function writeU16(buf, off, v) { buf[off] = v & 0xFF; buf[off+1] = (v >> 8) & 0xFF; }
+    function writeU32(buf, off, v) {
+      buf[off] = v & 0xFF; buf[off+1] = (v >> 8) & 0xFF;
+      buf[off+2] = (v >> 16) & 0xFF; buf[off+3] = (v >> 24) & 0xFF;
+    }
+
+    function buildIFD(entries, startOffset) {
+      const count = entries.length;
+      const ifdSize = 2 + count * 12 + 4;
+      let extraOff = startOffset + ifdSize;
+      const extraParts = [];
+      const ifdBuf = new Uint8Array(ifdSize);
+      writeU16(ifdBuf, 0, count);
+
+      entries.forEach((e, idx) => {
+        const base = 2 + idx * 12;
+        writeU16(ifdBuf, base, e.tag);
+        writeU16(ifdBuf, base + 2, e.type);
+        writeU32(ifdBuf, base + 4, e.count);
+
+        let valBytes;
+        if (e.type === 2) valBytes = e.bytes;
+        else if (e.type === 1) valBytes = new Uint8Array(e.values);
+        else if (e.type === 3) {
+          valBytes = new Uint8Array(e.values.length * 2);
+          e.values.forEach((v, i) => writeU16(valBytes, i * 2, v));
+        } else if (e.type === 4) {
+          valBytes = new Uint8Array(e.values.length * 4);
+          e.values.forEach((v, i) => writeU32(valBytes, i * 4, v));
+        } else if (e.type === 5) {
+          valBytes = new Uint8Array(e.values.length * 8);
+          e.values.forEach(([num, den], i) => {
+            writeU32(valBytes, i * 8, num >>> 0);
+            writeU32(valBytes, i * 8 + 4, den >>> 0);
+          });
+        }
+        if (valBytes.length <= 4) {
+          ifdBuf.set(valBytes, base + 8);
+        } else {
+          writeU32(ifdBuf, base + 8, extraOff);
+          extraParts.push(valBytes);
+          extraOff += valBytes.length;
+          if (extraOff % 2 === 1) { extraParts.push(new Uint8Array([0])); extraOff++; }
+        }
+      });
+      writeU32(ifdBuf, 2 + count * 12, 0);
+
+      const total = new Uint8Array(extraOff - startOffset);
+      total.set(ifdBuf, 0);
+      let pos = ifdSize;
+      for (const p of extraParts) { total.set(p, pos); pos += p.length; }
+      return { bytes: total, nextOffset: extraOff };
+    }
+
+    const descBytes = encodeAscii(meta.description || 'Area Photo');
+    const makeBytes = encodeAscii('Pro Cam');
+    const softBytes = encodeAscii('Pro Cam GeoTag Android v2.0');
+    const dtBytes = encodeAscii(meta.dateTime);
+
+    const hasGps = typeof meta.lat === 'number' && typeof meta.lon === 'number' && !isNaN(meta.lat) && !isNaN(meta.lon);
+    const ifd0Entries = [
+      { tag: 0x010E, type: 2, count: descBytes.length, bytes: descBytes },
+      { tag: 0x010F, type: 2, count: makeBytes.length, bytes: makeBytes },
+      { tag: 0x0131, type: 2, count: softBytes.length, bytes: softBytes },
+      { tag: 0x0132, type: 2, count: dtBytes.length, bytes: dtBytes },
+      { tag: 0x8769, type: 4, count: 1, values: [0] },
+    ];
+    if (hasGps) ifd0Entries.push({ tag: 0x8825, type: 4, count: 1, values: [0] });
+
+    const pass0 = buildIFD(ifd0Entries, 8);
+    const exifOffset = pass0.nextOffset;
+
+    const exifEntries = [
+      { tag: 0x9003, type: 2, count: dtBytes.length, bytes: dtBytes },
+      { tag: 0x9004, type: 2, count: dtBytes.length, bytes: dtBytes },
+    ];
+    const exifBuilt = buildIFD(exifEntries, exifOffset);
+    const gpsOffset = exifBuilt.nextOffset;
+
+    let gpsBuilt = { bytes: new Uint8Array(0), nextOffset: gpsOffset };
+    if (hasGps) {
+      const latRef = encodeAscii(meta.lat >= 0 ? 'N' : 'S');
+      const lonRef = encodeAscii(meta.lon >= 0 ? 'E' : 'W');
+      const d = meta.dateObj || new Date();
+      const gpsDate = encodeAscii(`${d.getUTCFullYear()}:${pad2(d.getUTCMonth()+1)}:${pad2(d.getUTCDate())}`);
+      const gpsEntries = [
+        { tag: 0x0000, type: 1, count: 4, values: [2, 3, 0, 0] },
+        { tag: 0x0001, type: 2, count: 2, bytes: latRef },
+        { tag: 0x0002, type: 5, count: 3, values: decToDmsRationals(meta.lat) },
+        { tag: 0x0003, type: 2, count: 2, bytes: lonRef },
+        { tag: 0x0004, type: 5, count: 3, values: decToDmsRationals(meta.lon) },
+        { tag: 0x0007, type: 5, count: 3, values: [[d.getUTCHours(),1],[d.getUTCMinutes(),1],[d.getUTCSeconds(),1]] },
+        { tag: 0x001D, type: 2, count: gpsDate.length, bytes: gpsDate },
+      ];
+      if (typeof meta.alt === 'number' && !isNaN(meta.alt)) {
+        gpsEntries.push({ tag: 0x0005, type: 1, count: 1, values: [meta.alt < 0 ? 1 : 0] });
+        gpsEntries.push({ tag: 0x0006, type: 5, count: 1, values: [toRational(meta.alt, 100)] });
+      }
+      gpsEntries.sort((a,b) => a.tag - b.tag);
+      gpsBuilt = buildIFD(gpsEntries, gpsOffset);
+    }
+
+    ifd0Entries.find(e => e.tag === 0x8769).values = [exifOffset];
+    if (hasGps) ifd0Entries.find(e => e.tag === 0x8825).values = [gpsOffset];
+    const ifd0Built = buildIFD(ifd0Entries, 8);
+
+    const tiffSize = gpsBuilt.nextOffset;
+    const tiff = new Uint8Array(tiffSize);
+    tiff.set([0x49, 0x49, 0x2A, 0x00, 0x08, 0x00, 0x00, 0x00], 0);
+    tiff.set(ifd0Built.bytes, 8);
+    tiff.set(exifBuilt.bytes, exifOffset);
+    if (hasGps) tiff.set(gpsBuilt.bytes, gpsOffset);
+
+    const app1Len = 2 + 6 + tiff.length;
+    const seg = new Uint8Array(2 + app1Len);
+    seg[0] = 0xFF; seg[1] = 0xE1;
+    seg[2] = (app1Len >> 8) & 0xFF; seg[3] = app1Len & 0xFF;
+    seg.set([0x45, 0x78, 0x69, 0x66, 0x00, 0x00], 4);
+    seg.set(tiff, 10);
+    return seg;
+  }
+
+  function injectExifIntoJpegDataUrl(dataUrl, meta) {
+    try {
+      const b64 = dataUrl.split(',')[1];
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      if (bytes[0] !== 0xFF || bytes[1] !== 0xD8) return dataUrl;
+
+      const exifSeg = buildExifSegment(meta);
+      const out = new Uint8Array(bytes.length + exifSeg.length);
+      out[0] = 0xFF; out[1] = 0xD8;
+      out.set(exifSeg, 2);
+      out.set(bytes.subarray(2), 2 + exifSeg.length);
+
+      let str = '';
+      const chunk = 0x8000;
+      for (let i = 0; i < out.length; i += chunk) {
+        str += String.fromCharCode.apply(null, out.subarray(i, i + chunk));
+      }
+      return 'data:image/jpeg;base64,' + btoa(str);
+    } catch (_) {
+      return dataUrl;
+    }
+  }
+
+  /* ===================== CAMERA ===================== */
+  async function startCamera() {
+    $('camFallback').classList.remove('show');
+    if (state.stream) {
+      state.stream.getTracks().forEach(t => t.stop());
+      state.stream = null;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      $('camErrText').textContent = 'Camera stream not available in this browser. Import a photo below.';
+      $('camFallback').classList.add('show');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: state.facingMode }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        audio: false
+      });
+      state.stream = stream;
+      video.srcObject = stream;
+      await video.play();
+    } catch (err) {
+      $('camErrText').textContent = 'Camera unavailable (' + (err.name || 'permission') + '). Tap Enable Camera or import a photo.';
+      $('camFallback').classList.add('show');
+    }
+  }
+
+  /* ===================== PRECISE GPS & GEOCODING ===================== */
+  function formatCoords(lat, lon) {
+    if (lat == null || lon == null) return 'Lat -- · Lon --';
+    if (state.coordFmt === 'dms') {
+      const dms = (v, pos, neg) => {
+        const dir = v >= 0 ? pos : neg;
+        const a = Math.abs(v);
+        const d = Math.floor(a);
+        const m = Math.floor((a - d) * 60);
+        const s = (((a - d) * 60) - m) * 60;
+        return `${d}°${pad2(m)}'${s.toFixed(1)}"${dir}`;
+      };
+      return `${dms(lat,'N','S')}  ${dms(lon,'E','W')}`;
+    }
+    return `Lat ${lat.toFixed(6)}, Lon ${lon.toFixed(6)}`;
+  }
+
+  function checkNativeLocationBanner() {
+    if (!isNativeAndroid() || !window.ProCamAndroid.getLocationStatus) return;
+    try {
+      const st = JSON.parse(window.ProCamAndroid.getLocationStatus());
+      const banner = $('gpsBanner');
+      if (!st.gpsEnabled) {
+        $('gpsBannerText').textContent = 'Phone GPS is turned OFF. Turn on Location for exact coordinates.';
+        $('gpsBannerBtn').textContent = 'Turn On GPS';
+        state.bannerAction = () => window.ProCamAndroid.openLocationSettings();
+        banner.classList.add('show');
+      } else if (!st.hasFine) {
+        $('gpsBannerText').textContent = 'Approximate location only. Turn ON "Use precise location" in App Permissions.';
+        $('gpsBannerBtn').textContent = 'Allow Precise';
+        state.bannerAction = () => window.ProCamAndroid.openAppPermissionSettings();
+        banner.classList.add('show');
+      } else {
+        banner.classList.remove('show');
+      }
+    } catch (_) {}
+  }
+
+  function updateGps(lat, lon, acc, alt, fromNative = false) {
+    if (typeof lat !== 'number' || typeof lon !== 'number' || isNaN(lat) || isNaN(lon)) return;
+    // Do not let weak browser geolocation overwrite a fresh high-accuracy native GPS fix
+    if (!fromNative && (Date.now() - state.lastNativeFixTime) < 20000 && state.accuracy != null && acc != null && acc > state.accuracy) {
+      return;
+    }
+    if (fromNative) state.lastNativeFixTime = Date.now();
+
+    state.lat = lat; state.lon = lon;
+    if (acc != null && !isNaN(acc)) state.accuracy = acc;
+    if (alt != null && !isNaN(alt)) state.altitude = alt;
+
+    $('gpsDot').className = (acc != null && acc <= 35) ? 'gps-dot ok' : 'gps-dot';
+    $('gpsStatusText').textContent = acc ? `±${Math.round(acc)}m` : 'GPS OK';
+
+    updateOverlayText();
+    loadCenteredMapTiles();
+    if (!state.hasNativeAddress) {
+      reverseGeocodeNominatim(lat, lon);
+    }
+    checkNativeLocationBanner();
+  }
+
+  window.onNativeLocationUpdate = (lat, lon, acc, alt, isPrecise) => {
+    updateGps(lat, lon, acc, alt, true);
+    if (isPrecise === false) checkNativeLocationBanner();
+  };
+
+  window.onNativeAddressUpdate = (addr) => {
+    if (addr && String(addr).trim()) {
+      state.hasNativeAddress = true;
+      state.address = String(addr).trim();
+      updateOverlayText();
+    }
+  };
+
+  function initGps() {
+    checkNativeLocationBanner();
+    if (isNativeAndroid()) {
+      if (window.ProCamAndroid.requestFreshLocation) {
+        window.ProCamAndroid.requestFreshLocation();
+      }
+      if (window.ProCamAndroid.getNativeLocation) {
+        try {
+          const r = JSON.parse(window.ProCamAndroid.getNativeLocation());
+          if (r.ok) {
+            if (r.address) { state.hasNativeAddress = true; state.address = r.address; }
+            updateGps(r.lat, r.lon, r.accuracy, r.altitude, true);
+          }
+        } catch (_) {}
+      }
+    }
+    if ('geolocation' in navigator) {
+      navigator.geolocation.watchPosition(
+        pos => updateGps(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, pos.coords.altitude, false),
+        () => {
+          if (state.lat == null) {
+            $('gpsDot').className = 'gps-dot err';
+            $('gpsStatusText').textContent = 'No GPS';
+          }
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
+      );
+    }
+  }
+
+  async function reverseGeocodeNominatim(lat, lon) {
+    const key = `${lat.toFixed(5)},${lon.toFixed(5)}`;
+    if (key === state.lastGeocodeKey) return;
+    state.lastGeocodeKey = key;
+    try {
+      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=18`, {
+        headers: { 'Accept': 'application/json' }
+      });
+      const j = await r.json();
+      if (!state.hasNativeAddress && j && j.display_name) {
+        const parts = j.display_name.split(',').map(s => s.trim()).slice(0, 4);
+        state.address = parts.join(', ');
+        updateOverlayText();
+      }
+    } catch (_) {
+      if (!state.hasNativeAddress) {
+        state.address = `GPS ${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+        updateOverlayText();
+      }
+    }
+  }
+
+  /* ===================== CENTERED 3x3 TILE MAP (EXACT PIN CENTER) ===================== */
+  function latLonToTileFloat(lat, lon, z) {
+    const n = Math.pow(2, z);
+    const xFloat = ((lon + 180) / 360) * n;
+    const rad = lat * Math.PI / 180;
+    const yFloat = (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * n;
+    return { xFloat, yFloat, tx: Math.floor(xFloat), ty: Math.floor(yFloat), n };
+  }
+
+  function loadCenteredMapTiles() {
+    if (state.lat == null || state.lon == null) {
+      drawMiniMap(liveMapCtx, liveMapCanvas.width, liveMapCanvas.height, state.mapOpacity);
+      return;
+    }
+    const z = state.mapZoom;
+    const { tx, ty, n } = latLonToTileFloat(state.lat, state.lon, z);
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const cx = ((tx + dx) % n + n) % n;
+        const cy = ty + dy;
+        if (cy < 0 || cy >= n) continue;
+        const key = `${z}/${cx}/${cy}`;
+        if (!state.tileCache[key]) {
+          state.tileCache[key] = 'loading';
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => {
+            state.tileCache[key] = img;
+            drawMiniMap(liveMapCtx, liveMapCanvas.width, liveMapCanvas.height, state.mapOpacity);
+          };
+          img.onerror = () => { state.tileCache[key] = 'err'; };
+          img.src = `https://tile.openstreetmap.org/${z}/${cx}/${cy}.png`;
+        }
+      }
+    }
+    drawMiniMap(liveMapCtx, liveMapCanvas.width, liveMapCanvas.height, state.mapOpacity);
+  }
+
+  function drawMiniMap(ctx, w, h, opacity) {
+    ctx.clearRect(0, 0, w, h);
+    ctx.save();
+    ctx.globalAlpha = opacity;
+
+    let drewAnyTile = false;
+    if (state.lat != null && state.lon != null) {
+      const z = state.mapZoom;
+      const { xFloat, yFloat, tx, ty, n } = latLonToTileFloat(state.lat, state.lon, z);
+      const tilePx = Math.max(w, h); // 1 tile covers box nicely centered
+      const centerWorldX = xFloat * tilePx;
+      const centerWorldY = yFloat * tilePx;
+
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          const cx = ((tx + dx) % n + n) % n;
+          const cy = ty + dy;
+          const key = `${z}/${cx}/${cy}`;
+          const img = state.tileCache[key];
+          if (img && img instanceof Image) {
+            const drawX = (tx + dx) * tilePx - centerWorldX + (w / 2);
+            const drawY = (ty + dy) * tilePx - centerWorldY + (h / 2);
+            ctx.drawImage(img, drawX, drawY, tilePx, tilePx);
+            drewAnyTile = true;
+          }
+        }
+      }
+    }
+
+    if (!drewAnyTile) {
+      ctx.fillStyle = '#E2E8F0';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#94A3B8';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= w; i += 28) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, h); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(w, i); ctx.stroke();
+      }
+    }
+
+    // Exact dead-center pin marker
+    const px = w / 2, py = h / 2;
+    ctx.globalAlpha = Math.min(1, opacity + 0.38);
+    ctx.fillStyle = 'rgba(37,99,235,0.28)';
+    ctx.beginPath(); ctx.arc(px, py, Math.max(12, w * 0.08), 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#DC2626';
+    ctx.beginPath(); ctx.arc(px, py, Math.max(6, w * 0.036), 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = Math.max(2, w * 0.012); ctx.stroke();
+    ctx.restore();
+  }
+
+  function getAreaLabel() {
+    const t = $('areaTextInput').value.trim() || 'Area Photo';
+    const n = $('areaNoteInput').value.trim();
+    return n ? `${t} — ${n}` : t;
+  }
+
+  function updateOverlayText() {
+    const now = new Date();
+    $('ovAreaTag').style.display = state.showArea ? 'inline-block' : 'none';
+    $('ovAreaTag').textContent = getAreaLabel();
+    $('ovBrand').style.display = state.showLogo ? 'inline-flex' : 'none';
+    $('ovAddress').style.display = state.showAddr ? 'block' : 'none';
+    $('ovAddress').textContent = state.address;
+    const altTxt = state.altitude != null ? ` · Alt ${Math.round(state.altitude)}m` : '';
+    $('ovCoords').textContent = formatCoords(state.lat, state.lon) + altTxt;
+    $('ovTime').style.display = state.showTime ? 'block' : 'none';
+    $('ovTime').textContent = now.toLocaleString(undefined, {
+      weekday: 'short', year: 'numeric', month: 'short', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit'
+    });
+    $('liveMapBox').style.display = state.showMap ? 'block' : 'none';
+    $('liveOverlay').classList.toggle('map-right', state.mapCorner === 'right');
+    $('quickMapOpacityBtn').textContent = `${Math.round(state.mapOpacity * 100)}%`;
+  }
+  setInterval(updateOverlayText, 1000);
+
+  /* ===================== CAPTURE & STAMP COMPOSITING ===================== */
+  function drawInfinityLogoOnCanvas(ctx, x, y, w, h) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(w / 64, h / 36);
+    const grad = ctx.createLinearGradient(4, 6, 60, 30);
+    grad.addColorStop(0, '#60A5FA');
+    grad.addColorStop(0.5, '#22D3EE');
+    grad.addColorStop(1, '#818CF8');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 5.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(16.5, 18);
+    ctx.bezierCurveTo(16.5, 11.8, 22.8, 8.2, 28.2, 12.2);
+    ctx.lineTo(35.8, 23.8);
+    ctx.bezierCurveTo(41.2, 27.8, 47.5, 24.2, 47.5, 18);
+    ctx.bezierCurveTo(47.5, 11.8, 41.2, 8.2, 35.8, 12.2);
+    ctx.lineTo(28.2, 23.8);
+    ctx.bezierCurveTo(22.8, 27.8, 16.5, 24.2, 16.5, 18);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function wrapLines(ctx, text, maxW) {
+    const words = String(text || '').split(' ');
+    const lines = [];
+    let cur = '';
+    for (const w of words) {
+      const test = cur ? cur + ' ' + w : w;
+      if (ctx.measureText(test).width > maxW && cur) { lines.push(cur); cur = w; }
+      else cur = test;
+    }
+    if (cur) lines.push(cur);
+    return lines.slice(0, 3);
+  }
+
+  async function processCaptureFromSource(sourceEl, srcW, srcH) {
+    try {
+      const canvas = $('captureCanvas');
+      const maxDim = 1600;
+      const scale = Math.min(1, maxDim / Math.max(srcW, srcH));
+      const W = Math.round(srcW * scale);
+      const H = Math.round(srcH * scale);
+      canvas.width = W; canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(sourceEl, 0, 0, W, H);
+
+      const pad = Math.round(W * 0.025);
+      const mapSize = state.showMap ? Math.round(Math.min(W, H) * 0.25) : 0;
+      const boxH = Math.max(mapSize, Math.round(W * 0.21));
+      const boxY = H - boxH - pad;
+
+      const mapX = state.mapCorner === 'right' ? (W - pad - mapSize) : pad;
+      const infoX = state.showMap ? (state.mapCorner === 'right' ? pad : pad + mapSize + Math.round(pad * 0.6)) : pad;
+      const infoW = W - (pad * 2) - (state.showMap ? mapSize + Math.round(pad * 0.6) : 0);
+
+      // 1. Draw Centered Map Overlay at exact opacity (default 50%)
+      if (state.showMap && mapSize > 0) {
+        const tmp = document.createElement('canvas');
+        tmp.width = mapSize; tmp.height = mapSize;
+        drawMiniMap(tmp.getContext('2d'), mapSize, mapSize, state.mapOpacity);
+        ctx.save();
+        pathRoundRect(ctx, mapX, boxY, mapSize, mapSize, 16);
+        ctx.clip();
+        ctx.drawImage(tmp, mapX, boxY);
+        ctx.restore();
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+        ctx.lineWidth = Math.max(2, Math.round(W * 0.0025));
+        pathRoundRect(ctx, mapX, boxY, mapSize, mapSize, 16);
+        ctx.stroke();
+      }
+
+      // 2. Draw Semi-transparent Info Card
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.64)';
+      pathRoundRect(ctx, infoX, boxY, infoW, boxH, 16);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      const fs = Math.max(15, Math.round(W * 0.022));
+      const innerPad = Math.round(fs * 0.7);
+      const areaFull = getAreaLabel();
+
+      if (state.showArea) {
+        ctx.font = `700 ${Math.round(fs * 0.92)}px sans-serif`;
+        const tw = ctx.measureText(areaFull).width;
+        const bw = Math.min(infoW - innerPad * 2 - (state.showLogo ? fs * 6.2 : 0), tw + fs * 1.1);
+        ctx.fillStyle = '#2563EB';
+        pathRoundRect(ctx, infoX + innerPad, boxY + innerPad * 0.7, Math.max(bw, fs * 3), fs * 1.45, 8);
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillText(areaFull, infoX + innerPad + fs * 0.55, boxY + innerPad * 0.7 + fs * 1.05, Math.max(bw - fs, fs * 2));
+      }
+
+      if (state.showLogo) {
+        const logoW = fs * 2.1, logoH = fs * 1.18;
+        const lx = infoX + infoW - innerPad - fs * 5.8;
+        const ly = boxY + innerPad * 0.75;
+        drawInfinityLogoOnCanvas(ctx, lx, ly, logoW, logoH);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = `800 ${Math.round(fs * 0.85)}px sans-serif`;
+        ctx.fillText('Pro Cam', lx + logoW + 6, ly + fs * 0.92);
+      }
+
+      let cy = boxY + innerPad * 0.7 + fs * 2.45;
+      ctx.fillStyle = '#FFFFFF';
+      if (state.showAddr) {
+        ctx.font = `600 ${Math.round(fs * 0.86)}px sans-serif`;
+        const lines = wrapLines(ctx, state.address, infoW - innerPad * 2);
+        for (const ln of lines.slice(0, 2)) {
+          ctx.fillText(ln, infoX + innerPad, cy);
+          cy += fs * 1.18;
+        }
+      }
+
+      ctx.font = `500 ${Math.round(fs * 0.78)}px monospace`;
+      ctx.fillStyle = '#E2E8F0';
+      const altTxt = state.altitude != null ? `  Alt: ${Math.round(state.altitude)}m` : '';
+      const accTxt = state.accuracy != null ? ` (±${Math.round(state.accuracy)}m)` : '';
+      ctx.fillText(formatCoords(state.lat, state.lon) + altTxt + accTxt, infoX + innerPad, cy, infoW - innerPad * 2);
+      cy += fs * 1.18;
+
+      const now = new Date();
+      if (state.showTime) {
+        ctx.font = `600 ${Math.round(fs * 0.80)}px sans-serif`;
+        ctx.fillStyle = '#CBD5E1';
+        ctx.fillText(now.toLocaleString(undefined, {
+          weekday: 'short', year: 'numeric', month: 'short', day: '2-digit',
+          hour: '2-digit', minute: '2-digit', second: '2-digit'
+        }), infoX + innerPad, cy, infoW - innerPad * 2);
+      }
+      ctx.restore();
+
+      const exifDt = formatExifDate(now);
+      const rawDataUrl = canvas.toDataURL('image/jpeg', 0.92);
+      const stampedDataUrl = injectExifIntoJpegDataUrl(rawDataUrl, {
+        lat: state.lat, lon: state.lon, alt: state.altitude,
+        dateTime: exifDt, dateObj: now, description: areaFull
+      });
+
+      const slug = areaFull.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 28) || 'Area_Photo';
+      const ts = `${now.getFullYear()}${pad2(now.getMonth()+1)}${pad2(now.getDate())}_${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}`;
+      const fileName = `ProCam_${slug}_${ts}.jpg`;
+
+      const photoObj = {
+        id: Date.now(),
+        fileName,
+        dataUrl: stampedDataUrl,
+        areaText: areaFull,
+        address: state.address,
+        lat: state.lat,
+        lon: state.lon,
+        alt: state.altitude,
+        accuracy: state.accuracy,
+        dateTimeExif: exifDt,
+        displayTime: now.toLocaleString()
+      };
+
+      await dbSavePhoto(photoObj);
+      await refreshGalleryThumb();
+
+      if (state.autoSave && isNativeAndroid()) {
+        try {
+          const res = JSON.parse(window.ProCamAndroid.savePhotoToGallery(
+            photoObj.dataUrl, photoObj.fileName,
+            photoObj.lat ?? NaN, photoObj.lon ?? NaN, photoObj.alt ?? NaN,
+            photoObj.lat != null && photoObj.lon != null,
+            photoObj.dateTimeExif, photoObj.areaText
+          ));
+          if (res.ok) toast('Saved to Pictures/ProCam with EXIF GPS!');
+        } catch (_) {}
+      } else {
+        toast('Photo captured with EXIF Geo-Data!');
+      }
+
+      openPreview(photoObj);
+    } catch (err) {
+      toast('Capture error: ' + (err && err.message ? err.message : String(err)));
+    }
+  }
+
+  /* ===================== INDEXEDDB PAST PHOTOS ===================== */
+  function openDB() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open('ProCamGalleryDB', 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('photos')) {
+          db.createObjectStore('photos', { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  async function dbSavePhoto(obj) {
+    try {
+      const db = await openDB();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction('photos', 'readwrite');
+        tx.objectStore('photos').put(obj);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (_) {}
+  }
+  async function dbGetAllPhotos() {
+    try {
+      const db = await openDB();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction('photos', 'readonly');
+        const req = tx.objectStore('photos').getAll();
+        req.onsuccess = () => resolve((req.result || []).sort((a,b) => b.id - a.id));
+        req.onerror = () => reject(req.error);
+      });
+    } catch (_) { return []; }
+  }
+  async function dbDeletePhoto(id) {
+    try {
+      const db = await openDB();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction('photos', 'readwrite');
+        tx.objectStore('photos').delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (_) {}
+  }
+
+  async function refreshGalleryThumb() {
+    state.gallery = await dbGetAllPhotos();
+    $('thumbCount').textContent = state.gallery.length;
+    $('galCountTitle').textContent = state.gallery.length;
+    if (state.gallery.length > 0) {
+      $('thumbImg').src = state.gallery[0].dataUrl;
+      $('thumbImg').style.display = 'block';
+      $('thumbPlaceholder').style.display = 'none';
+    } else {
+      $('thumbImg').style.display = 'none';
+      $('thumbPlaceholder').style.display = 'block';
+    }
+  }
+
+  function renderGalleryGrid(filter = '') {
+    const q = filter.trim().toLowerCase();
+    const list = state.gallery.filter(p =>
+      !q || (p.areaText||'').toLowerCase().includes(q) || (p.address||'').toLowerCase().includes(q) || (p.fileName||'').toLowerCase().includes(q)
+    );
+    const grid = $('galleryGrid');
+    grid.innerHTML = '';
+    $('galEmpty').style.display = list.length ? 'none' : 'block';
+    for (const p of list) {
+      const card = document.createElement('div');
+      card.className = 'gal-card';
+      const img = document.createElement('img');
+      img.src = p.dataUrl; img.alt = p.areaText || 'Photo';
+      const badge = document.createElement('div');
+      badge.className = 'gal-badge'; badge.textContent = p.areaText || 'Area Photo';
+      card.appendChild(img); card.appendChild(badge);
+      card.onclick = () => { $('galleryModal').classList.remove('open'); openPreview(p); };
+      grid.appendChild(card);
+    }
+  }
+
+  /* ===================== PREVIEW, EXIF INSPECTOR & WHATSAPP SHARE ===================== */
+  function openPreview(photo) {
+    state.currentPhoto = photo;
+    $('previewImg').src = photo.dataUrl;
+    $('exifPanel').style.display = 'none';
+    $('exifGrid').innerHTML = '';
+    const rows = [
+      ['File Name', photo.fileName],
+      ['Area Label', photo.areaText],
+      ['GPS Latitude', photo.lat != null ? photo.lat.toFixed(6) : 'Unavailable'],
+      ['GPS Longitude', photo.lon != null ? photo.lon.toFixed(6) : 'Unavailable'],
+      ['GPS Accuracy', photo.accuracy != null ? `±${Math.round(photo.accuracy)} m` : 'N/A'],
+      ['GPS Altitude', photo.alt != null ? `${Math.round(photo.alt)} m` : 'N/A'],
+      ['EXIF DateTime', photo.dateTimeExif],
+      ['Address', photo.address],
+      ['EXIF APP1 Tag', 'Embedded (GPS + DateTimeOriginal)']
+    ];
+    for (const [k, v] of rows) {
+      const dk = document.createElement('div'); dk.className = 'exif-k'; dk.textContent = k;
+      const dv = document.createElement('div'); dv.textContent = v || '--';
+      $('exifGrid').appendChild(dk); $('exifGrid').appendChild(dv);
+    }
+    $('previewModal').classList.add('open');
+  }
+
+  function dataUrlToFile(dataUrl, fileName, mime) {
+    const arr = dataUrl.split(',');
+    const bstr = atob(arr[1]);
+    const u8 = new Uint8Array(bstr.length);
+    for (let i = 0; i < bstr.length; i++) u8[i] = bstr.charCodeAt(i);
+    return new File([u8], fileName, { type: mime });
+  }
+
+  async function sharePhoto(asDocument) {
+    const p = state.currentPhoto;
+    if (!p) return;
+    const caption = `${p.areaText}\n📍 ${p.address}\n🛰 ${formatCoords(p.lat, p.lon)}\n🕒 ${p.displayTime}\n— Captured with Pro Cam`;
+
+    if (isNativeAndroid()) {
+      window.ProCamAndroid.shareToWhatsApp(
+        p.dataUrl, p.fileName, caption, asDocument,
+        p.lat ?? NaN, p.lon ?? NaN, p.alt ?? NaN,
+        p.lat != null && p.lon != null,
+        p.dateTimeExif, p.areaText
+      );
+      return;
+    }
+
+    const file = dataUrlToFile(p.dataUrl, p.fileName, asDocument ? 'application/octet-stream' : 'image/jpeg');
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: p.areaText, text: caption }); return; } catch (_) {}
+    }
+    downloadPhoto(p);
+    toast('Downloaded JPEG — attach in WhatsApp as Document');
+  }
+
+  function downloadPhoto(p) {
+    if (isNativeAndroid()) {
+      const res = JSON.parse(window.ProCamAndroid.savePhotoToGallery(
+        p.dataUrl, p.fileName,
+        p.lat ?? NaN, p.lon ?? NaN, p.alt ?? NaN,
+        p.lat != null && p.lon != null,
+        p.dateTimeExif, p.areaText
+      ));
+      toast(res.ok ? `Saved: ${res.savedTo}` : `Save error: ${res.error}`);
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = p.dataUrl; a.download = p.fileName; a.click();
+    toast('Downloaded ' + p.fileName);
+  }
+
+  /* ===================== UI EVENTS ===================== */
+  $('gpsBannerBtn').onclick = () => { if (state.bannerAction) state.bannerAction(); };
+
+  $('presetChips').addEventListener('click', e => {
+    const chip = e.target.closest('.chip');
+    if (!chip) return;
+    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    $('areaTextInput').value = chip.dataset.val;
+    updateOverlayText();
+  });
+  $('areaTextInput').addEventListener('input', updateOverlayText);
+  $('areaNoteInput').addEventListener('input', updateOverlayText);
+
+  $('shutterBtn').onclick = () => {
+    if (video.readyState >= 2 && video.videoWidth > 0) {
+      processCaptureFromSource(video, video.videoWidth, video.videoHeight);
+    } else {
+      $('fileInput').click();
+    }
+  };
+  $('flipBtn').onclick = () => {
+    state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+    startCamera();
+  };
+  $('retryCamBtn').onclick = () => {
+    if (isNativeAndroid()) window.ProCamAndroid.requestPermissions();
+    startCamera();
+  };
+  $('uploadBtn').onclick = () => $('fileInput').click();
+  $('fallbackUploadBtn').onclick = () => $('fileInput').click();
+  $('fileInput').onchange = e => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const img = new Image();
+    img.onload = () => processCaptureFromSource(img, img.naturalWidth, img.naturalHeight);
+    img.src = URL.createObjectURL(f);
+    e.target.value = '';
+  };
+
+  $('gpsRefreshBtn').onclick = () => {
+    state.hasNativeAddress = false;
+    state.lastGeocodeKey = '';
+    initGps();
+    toast('Refreshing high-accuracy GPS…');
+  };
+  $('quickMapOpacityBtn').onclick = () => {
+    const steps = [0.25, 0.50, 0.75, 1.0, 0.0];
+    const next = steps.find(v => v > state.mapOpacity + 0.01) ?? 0.25;
+    state.mapOpacity = next;
+    $('opacityRange').value = Math.round(next * 100);
+    $('opacityVal').textContent = Math.round(next * 100) + '%';
+    drawMiniMap(liveMapCtx, liveMapCanvas.width, liveMapCanvas.height, state.mapOpacity);
+    updateOverlayText();
+    toast(`Map transparency: ${Math.round(next * 100)}%`);
+  };
+
+  $('settingsBtn').onclick = () => $('settingsModal').classList.add('open');
+  $('closeSettingsBtn').onclick = () => $('settingsModal').classList.remove('open');
+  $('closePreviewBtn').onclick = () => $('previewModal').classList.remove('open');
+  $('galleryBtn').onclick = () => { renderGalleryGrid($('galSearchInput').value); $('galleryModal').classList.add('open'); };
+  $('closeGalleryBtn').onclick = () => $('galleryModal').classList.remove('open');
+  $('galSearchInput').oninput = e => renderGalleryGrid(e.target.value);
+
+  $('shareWaDocBtn').onclick = () => sharePhoto(true);
+  $('shareWaImgBtn').onclick = () => sharePhoto(false);
+  $('saveGalleryBtn').onclick = () => state.currentPhoto && downloadPhoto(state.currentPhoto);
+  $('toggleExifBtn').onclick = () => {
+    const el = $('exifPanel');
+    el.style.display = el.style.display === 'none' ? 'block' : 'none';
+  };
+  $('verifyMapBtn').onclick = () => {
+    const p = state.currentPhoto;
+    if (!p || p.lat == null || p.lon == null) { toast('No GPS coordinates on this photo'); return; }
+    if (isNativeAndroid() && window.ProCamAndroid.openInMaps) {
+      window.ProCamAndroid.openInMaps(p.lat, p.lon);
+    } else {
+      window.open(`https://maps.google.com/?q=${p.lat},${p.lon}`, '_blank');
+    }
+  };
+  $('deletePhotoBtn').onclick = async () => {
+    const p = state.currentPhoto;
+    if (!p) return;
+    await dbDeletePhoto(p.id);
+    await refreshGalleryThumb();
+    $('previewModal').classList.remove('open');
+    toast('Photo removed from Past Photos');
+  };
+
+  $('opacityRange').oninput = e => {
+    state.mapOpacity = Number(e.target.value) / 100;
+    $('opacityVal').textContent = e.target.value + '%';
+    drawMiniMap(liveMapCtx, liveMapCanvas.width, liveMapCanvas.height, state.mapOpacity);
+    updateOverlayText();
+  };
+  $('zoomRange').oninput = e => {
+    state.mapZoom = Number(e.target.value);
+    $('zoomVal').textContent = e.target.value;
+    loadCenteredMapTiles();
+  };
+  $('mapCornerSelect').onchange = e => { state.mapCorner = e.target.value; updateOverlayText(); };
+  $('coordFmtSelect').onchange = e => { state.coordFmt = e.target.value; updateOverlayText(); };
+  $('chkMap').onchange = e => { state.showMap = e.target.checked; updateOverlayText(); };
+  $('chkArea').onchange = e => { state.showArea = e.target.checked; updateOverlayText(); };
+  $('chkLogo').onchange = e => { state.showLogo = e.target.checked; updateOverlayText(); };
+  $('chkAddr').onchange = e => { state.showAddr = e.target.checked; updateOverlayText(); };
+  $('chkTime').onchange = e => { state.showTime = e.target.checked; updateOverlayText(); };
+  $('chkAutoSave').onchange = e => { state.autoSave = e.target.checked; };
+
+  window.onNativePermissionsUpdated = () => { startCamera(); initGps(); checkNativeLocationBanner(); };
+  window.handleAndroidBack = () => {
+    for (const id of ['previewModal', 'settingsModal', 'galleryModal']) {
+      if ($(id).classList.contains('open')) { $(id).classList.remove('open'); return true; }
+    }
+    return false;
+  };
+
+  startCamera();
+  initGps();
+  refreshGalleryThumb();
+  updateOverlayText();
+  drawMiniMap(liveMapCtx, liveMapCanvas.width, liveMapCanvas.height, state.mapOpacity);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.ProCam" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorPrimary">@color/procam_primary</item>
+        <item name="colorPrimaryDark">@color/procam_bg</item>
+        <item name="colorAccent">@color/procam_accent</item>
+        <item name="android:statusBarColor">@color/procam_bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">@color/procam_bg</item>
+    </style>
+</resources>
